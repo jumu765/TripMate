@@ -9,7 +9,6 @@
 // client to this class.
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/config/app_config.dart';
 import '../../core/logic/balance_calculator.dart';
 import '../../core/logic/booking_rules.dart';
+import '../../core/services/image_upload.dart';
 import '../../core/services/preferences.dart';
 import '../../core/utils/image_source.dart';
 import '../../features/auth/auth_controller.dart';
@@ -108,25 +108,50 @@ class SupabaseBackend implements TripMateBackend {
     }
   }
 
-  Future<String> _upload(String bucket, String path, String localFile) async {
-    final type = contentTypeFor(localFile);
-    if (type == null) {
-      throw const BackendFailure('Use a JPEG, PNG or WebP image.');
+  /// Storage size limits per bucket (migration 010).
+  static const _bucketLimits = {
+    'avatars': 2 * 1024 * 1024,
+    'trip-covers': 5 * 1024 * 1024,
+    'receipts': 10 * 1024 * 1024,
+  };
+
+  /// Uploads a picked image to `<basePath>.<ext>` and returns the stored
+  /// path. Works with phone file paths and browser `blob:` addresses. JPEG,
+  /// PNG and WebP are kept; other formats (and oversized images) are
+  /// converted on the device so every browser and phone can show them.
+  Future<({String path, String contentType, int size})> _upload(
+    String bucket,
+    String basePath,
+    String localFile,
+  ) async {
+    final PreparedImage image;
+    try {
+      image = await prepareImageForUpload(
+        localFile,
+        maxBytes: _bucketLimits[bucket]!,
+      );
+    } on UnreadableImageException {
+      throw const BackendFailure(
+        "This photo couldn't be read on this device. Try another photo, "
+        'or save it as JPEG or PNG first.',
+      );
     }
-    final bytes = await File(localFile).readAsBytes();
+    final path = '$basePath.${image.extension}';
     await _db.storage
         .from(bucket)
         .uploadBinary(
           path,
-          bytes,
-          fileOptions: FileOptions(contentType: type, upsert: false),
+          image.bytes,
+          fileOptions: FileOptions(
+            contentType: image.contentType,
+            upsert: false,
+          ),
         );
-    return path;
-  }
-
-  String _ext(String localFile) {
-    final ext = localFile.split('.').last.toLowerCase();
-    return ext == 'jpeg' ? 'jpg' : ext;
+    return (
+      path: path,
+      contentType: image.contentType,
+      size: image.bytes.length,
+    );
   }
 
   String _stamp() => DateTime.now().millisecondsSinceEpoch.toString();
@@ -546,11 +571,11 @@ class SupabaseBackend implements TripMateBackend {
     if (avatar == null) {
       values['avatar_path'] = null;
     } else if (!isRemoteImage(avatar)) {
-      uploaded = await _upload(
+      uploaded = (await _upload(
         'avatars',
-        '$uid/avatar-${_stamp()}.${_ext(avatar)}',
+        '$uid/avatar-${_stamp()}',
         avatar,
-      );
+      )).path;
       values['avatar_path'] = uploaded;
     }
     try {
@@ -642,11 +667,11 @@ class SupabaseBackend implements TripMateBackend {
   }) async {
     String? path;
     if (localFile != null) {
-      path = await _upload(
+      path = (await _upload(
         'trip-covers',
-        '$tripId/cover-${_stamp()}.${_ext(localFile)}',
+        '$tripId/cover-${_stamp()}',
         localFile,
-      );
+      )).path;
     }
     try {
       await _expectRow(
@@ -1052,23 +1077,26 @@ class SupabaseBackend implements TripMateBackend {
     String expenseId,
     String localFile,
   ) async {
-    final file = File(localFile);
-    final name = file.uri.pathSegments.isEmpty
-        ? 'receipt'
-        : file.uri.pathSegments.last;
-    final path = await _upload(
+    final stored = await _upload(
       'receipts',
-      '$tripId/$expenseId/${_stamp()}.${_ext(localFile)}',
+      '$tripId/$expenseId/${_stamp()}',
       localFile,
     );
+    final path = stored.path;
+    // In a browser the picked file is a blob: address with no useful name.
+    final segments = Uri.tryParse(localFile)?.pathSegments ?? const [];
+    final picked = segments.isEmpty ? '' : segments.last;
+    final name = picked.contains('.')
+        ? picked
+        : 'receipt.${path.split('.').last}';
     try {
       await _db.from('expense_receipts').insert({
         'expense_id': expenseId,
         'trip_id': tripId,
         'storage_path': path,
         'file_name': name.length > 200 ? name.substring(0, 200) : name,
-        'content_type': contentTypeFor(localFile),
-        'size_bytes': await file.length(),
+        'content_type': stored.contentType,
+        'size_bytes': stored.size,
       });
     } catch (_) {
       await _removeFiles('receipts', [path]);
