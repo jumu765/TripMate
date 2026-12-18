@@ -1,0 +1,47 @@
+name: tripmate
+description: "TripMate: plan group trips, share an itinerary and split expenses fairly."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  fl_chart: ^1.3.2
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.0
+  google_fonts: ^9.0.0
+  image_picker: ^1.2.4
+  intl: ^0.20.3
+  lucide_icons_flutter: ^4.0.5
+  material_ui: ^1.1.0
+  shared_preferences: ^2.5.6
+  supabase_flutter: ^2.18.5
+  # Already used by supabase_flutter; direct use opens maps and source links.
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Featured destination photos (Wikimedia Commons, credited in
+    # lib/data/featured_destinations.dart).
+    - assets/destinations/
+
+  # Bangla script fallback for Explore Bangladesh content (SIL Open Font
+  # License, see assets/fonts/noto_sans_bengali/OFL.txt). Used only for
+  # characters the main font does not have, so Latin text is unchanged.
+  fonts:
+    - family: NotoSansBengali
+      fonts:
+        - asset: assets/fonts/noto_sans_bengali/NotoSansBengali-Regular.ttf
+        - asset: assets/fonts/noto_sans_bengali/NotoSansBengali-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/noto_sans_bengali/NotoSansBengali-Bold.ttf
+          weight: 700

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TripMate adaptive launcher icon (Android 8+). Matches TripMateLogo. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_tripmate_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_tripmate_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_tripmate_foreground" />
+</adaptive-icon>

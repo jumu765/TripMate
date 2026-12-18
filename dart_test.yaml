@@ -1,0 +1,4 @@
+tags:
+  # End-to-end journeys against a local Supabase stack. Skipped unless
+  # SUPABASE_URL is passed with --dart-define(-from-file).
+  integration:
