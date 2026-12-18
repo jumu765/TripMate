@@ -95,6 +95,21 @@ class SettingsScreen extends ConsumerWidget {
     if (context.mounted) context.go(AppRoutes.signIn);
   }
 
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const DeleteAccountDialog(),
+    );
+    if (ok != true || !context.mounted) return;
+    final deleted = await runWithProgress(
+      context,
+      () => ref.read(authProvider.notifier).deleteAccount(),
+      label: 'Deleting your account…',
+      success: 'Your account was deleted',
+    );
+    if (deleted && context.mounted) context.go(AppRoutes.home);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
@@ -216,14 +231,7 @@ class SettingsScreen extends ConsumerWidget {
               style: TextButton.styleFrom(
                 foregroundColor: context.colors.error,
               ),
-              onPressed: () => showConfirmDialog(
-                context,
-                title: 'Delete account?',
-                message:
-                    'Account deletion will be available once accounts are '
-                    'stored on a server. Nothing has been deleted.',
-                confirmLabel: 'OK',
-              ),
+              onPressed: () => _deleteAccount(context, ref),
               child: const Text('Delete account'),
             ),
           ),
@@ -254,6 +262,83 @@ class _Tile extends StatelessWidget {
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: const Icon(LucideIcons.chevronRight, size: 18),
       onTap: onTap,
+    );
+  }
+}
+
+/// Explains what deleting the account does and asks the user to type DELETE.
+/// Pops `true` only when confirmed.
+class DeleteAccountDialog extends StatefulWidget {
+  const DeleteAccountDialog({super.key});
+
+  static const confirmWord = 'DELETE';
+
+  @override
+  State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final danger = context.palette.negative;
+    final ready = _text.text.trim() == DeleteAccountDialog.confirmWord;
+    return AlertDialog(
+      icon: Icon(LucideIcons.triangleAlert, color: danger),
+      title: const Text('Delete account?', textAlign: TextAlign.center),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This permanently deletes your TripMate account and cannot be '
+              'undone.\n\n'
+              '• Your profile, photo, bookings, saved places and notifications '
+              'are deleted.\n'
+              '• Trips only you are part of are deleted.\n'
+              '• In trips with other people, your expenses, settlements and '
+              'messages stay for their records and show as "Deleted user".\n'
+              '• If you own a trip that other people are in, transfer it or '
+              'delete it first.',
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Type ${DeleteAccountDialog.confirmWord} to confirm.',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('delete-account-confirm'),
+              controller: _text,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                hintText: DeleteAccountDialog.confirmWord,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: danger),
+          onPressed: ready ? () => Navigator.pop(context, true) : null,
+          child: const Text('Delete account'),
+        ),
+      ],
     );
   }
 }

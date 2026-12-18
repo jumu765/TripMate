@@ -64,7 +64,7 @@ Google Play requires a public privacy policy URL (an HTML page, not a PDF). The 
 
 - **Does the app collect or share user data?** Collects: yes. Shares with third parties: no. Supabase acts as a service provider, which Play does not count as sharing.
 - **Encrypted in transit:** yes (HTTPS only in release builds).
-- **Users can request deletion:** yes. **Required:** build account deletion first.
+- **Users can request deletion:** yes. In the app: Settings → Delete account. Web link for the form: https://tripmate-8hr.pages.dev (sign in → Profile → Settings → Delete account). Shared trip records (expenses, settlements, messages) are kept anonymised as "Deleted user" for the other members; say so in the form.
 
 | Data type | Collected | Purpose | Optional? |
 |---|---|---|---|

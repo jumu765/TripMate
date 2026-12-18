@@ -15,7 +15,7 @@ How to build, sign and publish the TripMate Android app, and what still has to h
 | Launcher icon | `@mipmap/ic_launcher_tripmate` (adaptive on Android 8+) | `android/app/src/main/res/` |
 | Backups | `allowBackup="false"`, so the login session is not copied off the phone | manifest |
 | Cleartext HTTP | Debug builds only (for a local Supabase); release builds require HTTPS | `android/app/src/debug/AndroidManifest.xml` |
-| Release signing | `android/key.properties` if present, otherwise the debug key (with a build warning) | `android/app/build.gradle.kts` |
+| Release signing | Upload key `C:\Users\shuvo\tripmate-upload.jks` (alias `upload`, RSA 4096, created 19 Dec 2026), read through `android/key.properties`. Both are git-ignored and must be backed up (see below). Without them the build falls back to the debug key with a warning. | `android/app/build.gradle.kts` |
 
 Raise the version for every upload: `version: 0.1.1+2` (the number after `+` must always increase).
 
@@ -32,8 +32,11 @@ A build with neither shows a "Backend not configured" screen. Never put a `sb_se
 
 ## One-time setup
 
-1. **Android SDK licences.** Run `flutter doctor --android-licenses` and accept them. Gradle then downloads the SDK platform, build tools and NDK on the first build.
-2. **Upload keystore.** Keep the file and passwords somewhere safe and never commit them; losing them means you can no longer update the app.
+1. **Android SDK licences.** Done (all accepted).
+2. **Upload keystore.** Done: `C:\Users\shuvo\tripmate-upload.jks` with its password in `android/key.properties`.
+   Upload certificate SHA-256: `7B:C2:56:68:D0:D8:F7:E7:0B:03:2D:C2:A1:3C:3A:9F:6F:33:1C:A1:BE:B9:12:08:56:05:91:D4:68:F5:28:51`.
+   **Back up both files** (for example to an encrypted USB drive and a password manager that stores files). Without them you cannot publish updates; with Play App Signing, Google can reset a lost upload key, but only after a support request.
+   How the key was made (for a replacement only, never over the existing file):
    ```
    keytool -genkey -v -keystore %USERPROFILE%\tripmate-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
@@ -44,7 +47,7 @@ A build with neither shows a "Backend not configured" screen. Never put a `sb_se
    keyAlias=upload
    keyPassword=<password>
    ```
-3. **Hosted backend.** Create a Supabase project, apply `supabase/migrations` (`npx supabase link` then `npx supabase db push`), set the Auth email templates to send 6-digit codes (see `docs/BACKEND.md`), and put the project URL and publishable key in `.env`.
+3. **Hosted backend.** Done: project `duulahnpfzkjydugvatu`, linked; `.env` holds its URL and publishable key. Deploy changes with the commands in the README ("Deploying a change").
 
 ## Build
 
@@ -73,12 +76,12 @@ Before every release:
 - [ ] Light and dark mode, a small phone, and large system font size look right.
 
 Before the first Google Play release:
-- [ ] **Account deletion** works in the app and through a web link (Google Play requirement for apps with accounts; not built yet).
+- [x] **Account deletion** in the app: Settings → Delete account (`delete-account` Edge Function, migration 023). The web link for the Play form is the web app itself: https://tripmate-8hr.pages.dev → sign in → Profile → Settings → Delete account.
 - [ ] A hosted privacy policy URL (see `docs/play-store/LISTING.md`).
 - [ ] Data safety form completed (see the listing doc).
 - [ ] Store listing: icon (`docs/play-store/icon-512.png`), feature graphic 1024×500, at least 2 phone screenshots.
 - [ ] Content rating questionnaire, target audience, and app access instructions (a test account for reviewers).
-- [ ] Production Auth email sending (Supabase's built-in mailer is rate-limited; configure custom SMTP).
+- [x] Production Auth email sending: Gmail SMTP through `supabase/config.jsonc` (`npx supabase config push`).
 - [ ] New personal developer accounts must run a closed test (at least 12 testers for 14 days) before production access.
 
 ## Manual deployment steps (Google Play)

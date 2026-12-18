@@ -92,3 +92,40 @@ npx supabase db push --remote             # applies the migrations, 019 included
   creates no code and the app shows "Sign-in codes cannot be emailed right
   now". Users can then not finish signing in, so set these before deploying
   migration 019.
+
+## `delete-account` — deleting your own account
+
+Google Play requires that people can delete their account. The app's
+Settings → Delete account asks the user to type `DELETE`, then calls this
+function with their access token and `{"confirm": "DELETE"}`.
+
+- Only the account that owns the token can be deleted. The body cannot name
+  another user.
+- With the user's own token it first calls
+  `public.my_account_deletion_blockers()`. The database refuses a session that
+  has not passed the login email code (403), and lists trips the user owns
+  that other people are part of (409, nothing changed).
+- Then it deletes the Supabase Auth user with the service role. The trigger
+  `private.on_auth_user_deleted` (migration
+  `20261219000023_account_deletion.sql`) erases the person's data in the same
+  transaction:
+  - **deleted:** trips only they are part of, bookings, join requests,
+    invitations, notifications, preferences, saved/recent/shared destinations,
+    chat read markers, reminder records, login codes, and their avatar,
+    covers and receipts in storage;
+  - **kept as "Deleted user":** if they were in other people's trips, their
+    membership (status `left`), expenses, splits, settlements and chat
+    messages stay for the other members. Email, phone, country, bio, photo and
+    admin flag are erased.
+- The same rules apply when a user is deleted from the Supabase dashboard.
+- Errors never include details (`server_error`).
+
+Tests:
+
+```sh
+node --test supabase/functions/delete-account/handler.test.ts
+npx supabase test db      # includes 14_account_deletion.test.sql
+```
+
+Uses only the built-in secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+`SUPABASE_SERVICE_ROLE_KEY`; nothing needs to be set.

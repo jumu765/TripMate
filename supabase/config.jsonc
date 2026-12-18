@@ -186,12 +186,19 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "com.tripmate.tripmate://auth-callback",
+    // Production web app (Cloudflare Pages). Email links and redirects use it.
+    "site_url": "https://tripmate-8hr.pages.dev",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // The Android app handles this deep link (supabase_flutter redirectTo).
-    "additional_redirect_urls": ["com.tripmate.tripmate://auth-callback", "http://127.0.0.1:3000"],
+    // The Android app handles the deep link (supabase_flutter redirectTo);
+    // the web app is served from Cloudflare Pages; 127.0.0.1:3000 is local dev.
+    "additional_redirect_urls": [
+      "com.tripmate.tripmate://auth-callback",
+      "https://tripmate-8hr.pages.dev",
+      "https://tripmate-8hr.pages.dev/**",
+      "http://127.0.0.1:3000"
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -496,6 +503,23 @@
     "port": 54327,
     // Configure one of the supported backends: `postgres`, `bigquery`.
     "backend": "postgres"
+  },
+
+  // Hosted production project: keep its own values for settings that are
+  // local-development choices above (fast email resend for tests, no MFA,
+  // pooler sizes, vector storage). `supabase config push` then changes only
+  // what TripMate needs (codes, SMTP, password rules, URLs, rate limit).
+  "remotes": {
+    "production": {
+      "project_id": "duulahnpfzkjydugvatu",
+      "auth": {
+        "email": { "max_frequency": "1m0s" },
+        "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
+        "sms": { "enable_confirmations": true }
+      },
+      "db": { "pooler": { "default_pool_size": 15, "max_client_conn": 200 } },
+      "storage": { "vector": { "enabled": false } }
+    }
   },
 
   // Experimental features may be deprecated any time

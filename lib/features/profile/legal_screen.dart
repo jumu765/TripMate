@@ -30,8 +30,10 @@ const _privacy = [
   (
     'Your choices',
     'You can edit your profile, leave trips and change notification '
-        'preferences at any time. Account deletion will be available with '
-        'the backend release.',
+        'preferences at any time. You can delete your account in Settings → '
+        'Delete account. Your profile, photo, bookings and notifications are '
+        'deleted. In trips with other people, your expenses, settlements and '
+        'messages stay for their records and show as "Deleted user".',
   ),
 ];
 

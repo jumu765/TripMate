@@ -757,6 +757,63 @@ class AuthController extends Notifier<AuthState> {
   /// after a weak password) only needs the new password.
   bool get recoveryCodeAccepted => _recoveryVerified;
 
+  // ----------------------------------------------------- Delete account --
+
+  /// Deletes the signed-in account with the `delete-account` Edge Function
+  /// (the rules are in migration 023: trips the user owns with other people
+  /// in them block it; records other members need are kept as "Deleted
+  /// user"), then signs out on this device. Throws a [BackendFailure] with a
+  /// message for the user. Demo mode has no server account: it signs out.
+  Future<void> deleteAccount() async {
+    if (_isMock) {
+      await mockLatency(600);
+      await signOut();
+      return;
+    }
+    try {
+      await _db.functions.invoke(
+        'delete-account',
+        body: const {'confirm': 'DELETE'},
+      );
+    } on sb.FunctionException catch (e) {
+      throw deleteAccountFailure(e);
+    } catch (e) {
+      throw BackendFailure.from(e);
+    }
+    await signOut();
+  }
+
+  /// The message for a failed `delete-account` call (public for tests).
+  @visibleForTesting
+  static BackendFailure deleteAccountFailure(sb.FunctionException e) {
+    final details = e.details;
+    final error = details is Map ? details['error'] : null;
+    if (e.status == 409 || error == 'owns_shared_trips') {
+      final trips = details is Map && details['trips'] is List
+          ? (details['trips'] as List).whereType<String>().toList()
+          : const <String>[];
+      final which = trips.isEmpty
+          ? 'trips'
+          : 'these trips: ${trips.join(', ')}';
+      return BackendFailure(
+        'You own $which, and other people are part of them. Transfer '
+        'ownership to another member, or delete the trip, then try again.',
+        cause: e,
+      );
+    }
+    if (e.status == 401 || e.status == 403) {
+      return BackendFailure(
+        'For your security, sign out and sign in again, then delete your '
+        'account.',
+        cause: e,
+      );
+    }
+    return BackendFailure(
+      'Your account could not be deleted. Please try again later.',
+      cause: e,
+    );
+  }
+
   // ----------------------------------------------------------- Sign out --
 
   Future<void> signOut() async {

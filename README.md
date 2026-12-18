@@ -5,7 +5,8 @@ TripMate is an Android app, built with Flutter, for planning group trips and spl
 **Status:**
 - **Phase 1 (UI) is complete.**
 - **Phase 2 (Supabase backend) is built and tested locally** (see [docs/BACKEND.md](docs/BACKEND.md)).
-- **Phase 3 (integration):** the app now talks to Supabase. This is verified against the **local** Supabase stack only. No hosted project is connected yet.
+- **Phase 3 (integration):** the app talks to Supabase.
+- **Production (19 December 2026):** the database runs on the hosted Supabase project, the web app is live at **https://tripmate-8hr.pages.dev**, and a signed Android APK and AAB are built. See [Production deployment](#production-deployment).
 
 The app runs in one of two modes, chosen when you start it:
 
@@ -127,13 +128,62 @@ The `supabase/` folder holds the database:
 
 Setup, schema, the API for the app, security rules and deployment steps are in [docs/BACKEND.md](docs/BACKEND.md). Copy [.env.example](.env.example) to `.env` for credentials, and never commit `.env`.
 
+## Production deployment
+
+| Part | Where | Notes |
+|---|---|---|
+| Database, Auth, Storage, Edge Functions | Supabase project `duulahnpfzkjydugvatu` ("Tripmate") | Migrations in `supabase/migrations`; functions `login-code` and `delete-account` |
+| Web app | https://tripmate-8hr.pages.dev | Cloudflare Pages project `tripmate` (free plan, HTTPS). The demo site `tripmate-demo.pages.dev` is separate and unchanged. |
+| Android | `build/app/outputs/flutter-apk/app-release.apk` (direct install), `build/app/outputs/bundle/release/app-release.aab` (Google Play) | Signed with the upload key; see [docs/RELEASE.md](docs/RELEASE.md) |
+
+The app reads the hosted URL and **publishable** key from `.env` at build time. Both are public by design (Row Level Security protects the data). Secrets live only in Supabase function secrets and on this PC: `supabase/.env` (Gmail SMTP), `android/key.properties` and the upload keystore. All are git-ignored.
+
+### Deploying a change
+
+Run these yourself in a terminal in the project folder. Each production command shows what it will change and asks before writing; never add `--yes`, `--include-all`, `--include-seed`, and never run `db reset` against production.
+
+```sh
+# 1. Database: preview, then apply new migrations (stops at the first error)
+npx supabase migration list --remote
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+
+# 2. Edge Functions
+npx supabase functions deploy login-code
+npx supabase functions deploy delete-account
+
+# 3. Function secrets (Gmail SMTP for login codes), from supabase/.env
+npx supabase secrets set --env-file supabase/.env
+
+# 4. Auth settings: review the diff, then push (production keeps its own
+#    values for the settings pinned under "remotes" in supabase/config.jsonc)
+npx supabase config diff
+npx supabase config push
+```
+
+Web app (build with the hosted `.env`, then upload):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\publish-prod.ps1
+```
+
+Android: raise `version:` in `pubspec.yaml`, then
+`flutter build apk --release --dart-define-from-file=.env` and
+`flutter build appbundle --release --dart-define-from-file=.env`.
+
+### Rollback
+
+- **Web:** Cloudflare dashboard → Workers & Pages → `tripmate` → Deployments → pick an earlier deployment → *Rollback*.
+- **Edge Function:** check out the previous version of its folder and run `npx supabase functions deploy <name>` again.
+- **Database:** migrations are not undone automatically. Write a new migration that reverses the change and push it. Supabase keeps daily backups (Dashboard → Database → Backups). A schema backup from before the first deployment is in `backups/` on this PC (git-ignored).
+- **Android:** publish a new build with a higher version code; Play cannot go back to an older version code.
+
 ## Not done yet
 
-- Deploying the backend to a hosted Supabase project and running the app against it. No credentials are configured.
-- Running the app on an emulator or phone. This is blocked until the Android SDK licences are accepted (`flutter doctor --android-licenses`).
-- Push and email notifications. In-app notifications work.
+- Google Play submission: still needs a hosted privacy policy page, the Data safety form, store listing graphics and screenshots, a closed test with at least 12 testers for 14 days (new personal developer accounts), and the content rating. See `docs/RELEASE.md`.
+- Push and email notifications. In-app notifications (including the 3-, 2- and 1-day trip reminders) work.
 - Offline editing. When offline the app shows the data it loaded last, read-only, with a Retry strip.
-- Data export, account deletion, Google sign-in and multiple currencies. Account deletion is required before a Google Play release.
-- Android release steps and the Play Store listing draft: see `docs/RELEASE.md` and `docs/play-store/LISTING.md`.
+- Data export, Google sign-in and multiple currencies.
+- Gmail sends at most about 500 emails a day. Move to a transactional email provider if TripMate grows past that.
 
 Never put Supabase service-role keys or other privileged secrets in the app.
